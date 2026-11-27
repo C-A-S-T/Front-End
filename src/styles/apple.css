@@ -729,3 +729,101 @@ html.theme-switching,html.theme-switching *{transition:background-color .3s var(
  .launch-search>svg{margin-left:10px}
  .launch-search button{width:100%;justify-content:center}
 }
+
+/* 사이드바 없는 화면(새 리서치 시작): 상단 바 왼쪽에 로고 */
+.app-shell.no-sidebar .app-topbar .app-wordmark{width:auto;padding:0;gap:10px}
+.app-shell.no-sidebar .app-topbar .mini-mark{width:30px;height:30px;font-size:17px;border-radius:8px}
+.app-shell.no-sidebar .app-topbar .app-wordmark strong{font-size:16px}
+.app-shell.no-sidebar .app-topbar .app-wordmark small{font-size:10px}
+
+/* 서버 데이터 불러오기 상태 */
+.load-state{display:flex;align-items:center;justify-content:center;gap:10px;padding:36px 16px;color:var(--a-muted);font-size:14px;flex-wrap:wrap;text-align:center}
+.load-state.error{color:var(--v-clash,#c0392b)}
+.load-state p{margin:0}
+.spin{animation:cast-spin 1s linear infinite}
+@keyframes cast-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.spin{animation:none}}
+.claim-line .ev-loc{display:block;margin-top:4px;color:var(--a-muted);font-size:12px}
+.claim-badges .soft-mini{display:inline-flex;align-items:center;gap:4px;margin-top:6px}
+.related-research{display:flex;flex-direction:column;gap:3px;padding:10px 0}
+.related-research small{color:var(--a-muted);font-size:12px;line-height:1.5}
+.pc-summary{margin:0;padding:4px 0 8px;color:var(--a-muted);font-size:14px}
+.pc-more{display:block;margin:12px auto 0}
+.pc-impact small{color:var(--a-muted);font-size:12px}
+
+.launch-error{margin:10px auto 0;max-width:640px;text-align:center}
+.sidebar-empty{margin:6px 10px;color:var(--a-muted);font-size:12px}
+.stall-note{display:flex;gap:12px;align-items:flex-start;color:var(--a-text);font-size:14px;line-height:1.6}
+.stall-note>svg{flex:none;margin-top:3px;color:var(--t-warn)}
+.stall-note p{margin:0}
+
+/* ---------- 조사 중 로딩 표시: 현재 단계 스피너 · 진행 막대 반짝임 · 상태 줄 ---------- */
+.step-dot .spin{display:block}
+.hero-progress.live span{position:relative;overflow:hidden}
+.hero-progress.live span::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent);transform:translateX(-100%);animation:cast-shimmer 1.6s ease-in-out infinite}
+@keyframes cast-shimmer{to{transform:translateX(100%)}}
+.live-status{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:14px 0 0;color:var(--a-muted);font-size:13px}
+.live-status.warn{color:var(--t-warn,#b25000)}
+.live-status .pulse-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--a-blue);animation:cast-pulse 1.4s ease-in-out infinite}
+.live-status.warn .pulse-dot{background:currentColor}
+.live-status .live-elapsed{margin-left:auto;color:var(--a-faint)}
+@keyframes cast-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
+@media (prefers-reduced-motion: reduce){
+  .hero-progress.live span::after{animation:none;display:none}
+  .live-status .pulse-dot{animation:none}
+}
+
+/* ---------- 사이드바 리서치 기록 삭제 ---------- */
+.recent-label{display:flex;align-items:center;justify-content:space-between}
+.recent-clear{border:0;background:none;padding:2px 4px;border-radius:6px;color:var(--a-faint);font-size:11px;font-weight:500;letter-spacing:0}
+.recent-clear:hover{color:var(--t-clash,#c0392b);background:var(--a-fill)}
+.recent-item{position:relative}
+.recent-item .nav-item{padding-right:30px}
+.recent-del{position:absolute;top:50%;right:4px;transform:translateY(-50%);display:flex;align-items:center;justify-content:center;width:22px;height:22px;border:0;border-radius:6px;background:none;color:var(--a-muted);opacity:0;transition:opacity .15s var(--a-ease),background-color .15s var(--a-ease)}
+.recent-item:hover .recent-del,.recent-item:focus-within .recent-del,.recent-del:focus-visible{opacity:1}
+.recent-del:hover{background:var(--a-fill);color:var(--t-clash,#c0392b)}
+@media (hover:none){.recent-del{opacity:1}}
+
+/* ---------- 정책 변경 탭: AI 항목별 비교 (PolicyComparison.jsx) ---------- */
+.cmp-card h3{display:flex;align-items:center;gap:6px}
+.cmp-spark{color:var(--a-blue);flex:none}
+.cmp-warning{margin-bottom:14px}
+.cmp-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:4px 0 12px}
+.cmp-toolbar p{margin:0;color:var(--a-text);font-size:14px}
+.cmp-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.cmp-item{padding:14px 16px;border-radius:14px;background:var(--a-surface-2,var(--a-bg));border-left:3px solid var(--a-line-strong)}
+.cmp-item.v-warning{border-left-color:#ff9f0a}
+.cmp-item.v-success{border-left-color:var(--t-ok,#34c759)}
+.cmp-item.v-danger{border-left-color:var(--t-clash,#ff3b30)}
+.cmp-item-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.cmp-item-head b{color:var(--a-ink);font-size:14px}
+.cmp-values{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:start}
+.cmp-values p,.cmp-same{margin:2px 0 0;white-space:pre-line;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.cmp-before p{color:var(--a-faint);text-decoration:line-through;text-decoration-color:var(--a-line-strong)}
+.cmp-after p{color:var(--a-ink);font-weight:600}
+.cmp-same{color:var(--a-muted)}
+.cmp-arrow{margin-top:20px;color:var(--a-faint)}
+.cmp-ev-toggle{margin-top:10px;font-size:13px}
+.cmp-evidence{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+.cmp-quote{margin:4px 0 0;padding:10px 12px;font-size:13px;line-height:1.55;border-left:3px solid var(--a-line-strong)}
+.cmp-quote cite{display:block;margin-top:6px;font-style:normal;font-size:12px;color:var(--a-muted)}
+@media (max-width:640px){
+  .cmp-values,.cmp-evidence{grid-template-columns:1fr}
+  .cmp-arrow{display:none}
+}
+
+/* ---------- 로그인·회원가입 카드 크기 줄이기 (넓은 화면만, 좁은 화면은 기존 반응형 유지) ---------- */
+@media (min-width:861px){
+  .auth-card{max-width:420px;padding:26px 30px 28px;border-radius:20px}
+  .auth-card h1{font-size:23px}
+  .auth-description{font-size:14px;margin-top:6px}
+  .auth-login-form{margin-top:20px;gap:10px}
+  .auth-field{height:44px}
+  .auth-field input{font-size:14px}
+  .auth-options,.auth-text-action,.terms-view{font-size:13px}
+  .auth-options{margin:4px 0 8px}
+  .auth-primary{min-height:44px;font-size:15px}
+  .auth-outline{height:44px;font-size:15px}
+  .auth-signup-area{margin-top:16px}
+  .auth-signup-area p{margin:14px 0 10px;font-size:12px}
+}

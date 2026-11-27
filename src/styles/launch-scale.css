@@ -1,0 +1,32 @@
+/* 새 리서치 시작 화면 — 디자인은 그대로, 크기만 키워서 빈 여백 줄이기
+   apple.css의 launch 규칙을 덮어씁니다. main.jsx에서 apple.css 다음 줄에 import 하세요. */
+.launch{max-width:1240px;min-height:calc(var(--app-h,100vh) - 62px);display:flex;flex-direction:column;justify-content:center;padding-top:40px;padding-bottom:56px}
+.launch-badge{padding:7px 16px;font-size:15px;gap:8px}
+.launch-hero h1{margin:22px 0 16px;font-size:clamp(44px,5vw,68px)}
+.launch-hero>p{max-width:720px;font-size:19px;line-height:1.65}
+.launch-search{max-width:980px;margin-top:40px;padding:10px 10px 10px 26px;border-radius:24px;gap:14px}
+.launch-search>svg{width:24px;height:24px}
+.launch-search input{font-size:20px;padding:14px 0}
+.launch-search button{padding:16px 26px;border-radius:16px;font-size:17px}
+.launch-suggest{max-width:980px;gap:10px;margin-top:24px}
+.launch-suggest>span{font-size:14.5px;margin-bottom:4px}
+.launch-suggest button{padding:10px 18px;font-size:15.5px}
+.launch-how{gap:18px;margin-top:clamp(48px,7vh,80px)}
+.how-step{padding:30px 30px 28px;border-radius:24px}
+.how-icon{width:48px;height:48px;border-radius:14px}
+.how-icon svg{width:22px;height:22px}
+.how-no{top:28px;right:30px;font-size:15px}
+.how-step b{margin:22px 0 8px;font-size:20px}
+.how-step p{font-size:15.5px;line-height:1.6}
+.launch-legend{gap:10px;margin-top:22px;font-size:14.5px}
+.launch-legend .state-badge{font-size:13.5px;padding:5px 12px}
+.launch-continue{margin-top:52px}
+.launch-continue h2{font-size:23px;margin-bottom:16px}
+.continue-grid{gap:18px}
+.continue-card{padding:24px 24px 24px 26px;border-radius:24px;gap:18px}
+.cc-icon{width:52px;height:52px;border-radius:15px}
+.cc-icon svg{width:22px;height:22px}
+.cc-body small{font-size:13.5px}
+.cc-body b{font-size:18.5px}
+.cc-body em{font-size:14.5px}
+@media (max-width:999px){.launch{min-height:0;display:block}}
