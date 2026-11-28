@@ -35,15 +35,66 @@ export function splitAnswer(answer,claims){
    // 문장 끝 마침표 유무가 답변과 다를 수 있어 둘 다 찾아봄
    for(const q of [body,body.replace(/[.。!?]+$/,'')]){if(q&&(s=text.indexOf(q))>=0){e=s+q.length;break}}
   }
-  if(s<0)continue;
-  if(spans.some(x=>s<x.e&&e>x.s))continue;
+  if(s<0||spans.some(x=>s<x.e&&e>x.s))continue;
   spans.push({s,e,id:c.claimId});
+ }
+ // 답변에 그대로 없는 주장(AI가 문장을 바꿔 쓴 경우)은 가장 비슷한 줄·문장을 찾아 밑줄을 긋습니다.
+ const segs=segments(text);
+ for(const c of claims||[]){
+  if(spans.some(x=>x.id===c.claimId))continue;
+  const want=bigrams(c.claimContent);if(!want.size)continue;
+  const nums=String(c.claimContent).match(/\d+/g)||[];
+  let best=null,score=0;
+  for(const g of segs){
+   if(spans.some(x=>g.s<x.e&&g.e>x.s))continue;
+   const seg=text.slice(g.s,g.e);
+   const have=bigrams(seg);if(have.size<5)continue; // 너무 짧은 구절은 우연히 겹치기 쉬움
+   // 숫자(금액·나이·날짜)가 핵심이라, 주장의 숫자가 그 문장에 하나라도 없으면 같은 내용으로 보지 않음
+   const segNums=new Set(seg.match(/\d+/g)||[]);if(nums.some(n=>!segNums.has(n)))continue;
+   let hit=0;for(const b of want)if(have.has(b))hit++;
+   // 주장 쪽 겹침(재현율)과 문장 쪽 겹침(정밀도)을 함께 봄
+   const sc=2*hit/(want.size+have.size);
+   if(sc>score){score=sc;best=g}
+  }
+  if(best&&score>=0.35)spans.push({s:best.s,e:best.e,id:c.claimId});
  }
  spans.sort((a,b)=>a.s-b.s);
  const parts=[];let at=0;
  for(const x of spans){if(x.s>at)parts.push(text.slice(at,x.s));parts.push([x.id,text.slice(x.s,x.e)]);at=x.e}
  if(at<text.length)parts.push(text.slice(at));
  return parts;
+}
+// 공백·문장부호를 뺀 글자 2개씩 묶음 (한국어 문장 유사도용)
+function bigrams(s){const t=String(s||'').replace(/[\s.,·:;()\[\]"'“”‘’~!?-]+/g,'');const set=new Set();for(let i=0;i<t.length-1;i++)set.add(t.slice(i,i+2));return set}
+// 답변을 줄 단위로, 긴 줄은 문장 단위로 나눈 구간 {s,e}. 줄 앞의 '- ', '1. ' 같은 표시는 빼고 잡습니다.
+function segments(text){
+ const out=[];let at=0;
+ for(const line of text.split('\n')){
+  const lead=line.match(/^\s*(?:[-*•]|\d+[.)])?\s*/)[0].length;
+  const body=line.slice(lead);
+  // '3. 신청 기간' 같은 소제목 줄은 주장이 아니므로 후보에서 뺌
+  if(/^\s*\d+[.)]\s/.test(line)&&body.trim().length<=20){at+=line.length+1;continue}
+  const re=/[^.!?。]+(?:[.!?。]+|$)/g;let m;
+  while((m=re.exec(body))){const raw=m[0];const trimmed=raw.trim();if(trimmed.length<4){if(!raw)re.lastIndex++;continue}
+   const s=at+lead+m.index+raw.indexOf(trimmed);out.push({s,e:s+trimmed.length});
+   // 쉼표로 이어진 긴 문장은 구절 하나만 주장일 수 있어 구절도 후보로 둠 (괄호 안의 쉼표에서는 나누지 않음)
+   const subs=[];let depth=0,from=0;
+   const push=(a,b)=>{const t=trimmed.slice(a,b);const t2=t.trim();if(t2.length>=4){const o=s+a+t.indexOf(t2);subs.push({s:o,e:o+t2.length})}};
+   for(let i=0;i<trimmed.length;i++){const ch=trimmed[i];if('(（['.includes(ch))depth++;else if(')）]'.includes(ch))depth=Math.max(0,depth-1);else if((ch===','||ch==='，')&&!depth){push(from,i);from=i+1}}
+   push(from,trimmed.length);
+   if(subs.length>1)out.push(...subs)}
+  at+=line.length+1;
+ }
+ return out;
+}
+// 조각 배열을 줄 단위로 다시 묶음: [[조각...], ...]
+function toLines(parts){
+ const lines=[[]];
+ for(const p of parts){
+  if(typeof p!=='string'){lines[lines.length-1].push(p);continue}
+  p.split('\n').forEach((seg,i)=>{if(i)lines.push([]);if(seg)lines[lines.length-1].push(seg)});
+ }
+ return lines;
 }
 // 질문 → 결과 제목: 끝의 요청 말투('알려줘', '정리해줘', '뭐야?' 등)와 그 앞 조사를 뗍니다. 길면 제목에서 2줄 말줄임.
 // 예) '서울시 청년 월세 지원 대상과 지원 금액, 신청 기간을 알려줘.' → '서울시 청년 월세 지원 대상과 지원 금액, 신청 기간'
@@ -130,7 +181,7 @@ function Result({data}){
  const issues=claims.filter(c=>c.tone!=='success').sort((a,b)=>RANK[a.tone]-RANK[b.tone]);
  const counts=TONE_ORDER.map(t=>[t,TONE_LABEL[t],claims.filter(c=>c.tone===t).length]);
  const evidence=claim?.evidences?.[Math.min(pick,(claim.evidences?.length||1)-1)];
- const question=getRecents().find(r=>r.taskId===String(data.taskId))?.question;
+ const question=data.question||getRecents().find(r=>r.taskId===String(data.taskId))?.question;
  const parts=splitAnswer(data.answer,claims);
  const clash=counts[1][2],ok=counts[0][2];
  const docCount=new Set(claims.flatMap(c=>(c.evidences||[]).map(e=>e.documentId))).size;
@@ -145,9 +196,15 @@ function Result({data}){
   finally{setBusy(null)}
  }
 
+ // 서버 제목이 질문을 그대로 담아 오는 경우가 있어 요청 말투('알려줘' 등)를 한 번 더 떼고,
+ // 제목이 질문과 사실상 같으면 아래 설명 줄에 질문을 또 보여 주지 않습니다.
+ const title=titleFromQuestion(data.researchTitle||data.title||question)||`리서치 #${data.taskId}`;
+ const norm=s=>String(s||'').replace(/[\s.?!~]+/g,'');
+ const showQuestion=question&&norm(question)!==norm(title)&&norm(titleFromQuestion(question))!==norm(title);
+
  return <AppShell><main className="workspace-main design-page">
-  <PageHero eyebrow="리서치 결과" title={<span style={CLAMP2} title={question}>{data.researchTitle||data.title||titleFromQuestion(question)||`리서치 #${data.taskId}`}</span>}
-   desc={question}
+  <PageHero eyebrow="리서치 결과" title={<span style={CLAMP2} title={question}>{title}</span>}
+   desc={showQuestion?question:undefined}
    aside={claims.length>0&&<div className="verdict-summary"><div className="vs-head"><span>검증 요약</span><small>주장 {claims.length}개</small></div>
     {clash>0
      ?<p className="vs-big"><b className="mono">{clash}</b> / {claims.length} <span>근거와 충돌</span></p>
@@ -173,7 +230,18 @@ function Result({data}){
   <div className="result-layout">
    <div className="result-col">
     <section className="paper-card answer-card"><SectionTitle suffix={parts.some(p=>typeof p!=='string')?'밑줄 친 부분을 누르면 오른쪽에 근거가 나와요':undefined}>AI 답변</SectionTitle>
-     <p className="answer-text" style={{whiteSpace:'pre-line'}}>{parts.length?parts.map((part,i)=>{if(typeof part==='string')return part;const [cid,text]=part;const c=claims.find(x=>x.claimId===cid);const no=claims.indexOf(c)+1;return <button key={i} className={'claim-mark v-'+c.tone+(c===claim?' on':'')} onClick={()=>choose(cid,true)} aria-pressed={c===claim}>{text}<sup className="mono">{no}</sup></button>}):'답변이 없어요.'}</p>
+     <div className="answer-text">{parts.length?toLines(parts).map((line,li)=>{
+      if(!line.length)return null;
+      // 줄 머리 표시: '1. 제목' → 소제목, '- 항목' → 글머리 목록
+      const first=typeof line[0]==='string'?line[0]:'';
+      const bullet=first.match(/^\s*[-*•]\s+/),heading=!bullet&&first.match(/^\s*\d+[.)]\s+/)&&line.length===1;
+      const items=line.map((part,i)=>{
+       if(typeof part==='string')return i===0&&bullet?part.slice(bullet[0].length):part;
+       const [cid,text]=part;const c=claims.find(x=>x.claimId===cid);const no=claims.indexOf(c)+1;
+       return <button key={i} className={'claim-mark v-'+c.tone+(c===claim?' on':'')} onClick={()=>choose(cid,true)} aria-pressed={c===claim}>{text}<sup className="mono">{no}</sup></button>;
+      });
+      return <p key={li} className={'ans-line'+(bullet?' ans-li':heading?' ans-h':'')}>{items}</p>;
+     }):<p className="ans-line">답변이 없어요.</p>}</div>
     </section>
     {claims.length>0&&<section className="paper-card"><SectionTitle suffix={`주장 ${claims.length}개`}>주장별 근거 검증</SectionTitle>
      <div className="claim-cards">{claims.map((c,i)=><button key={c.claimId} className={'claim-card'+(c===claim?' on':'')} onClick={()=>choose(c.claimId)} aria-pressed={c===claim}>
@@ -189,7 +257,7 @@ function Result({data}){
       <span className="ev-nav"><button aria-label="이전 주장" disabled={idx===0} onClick={()=>choose(claims[idx-1].claimId)}><ChevronLeft size={16}/></button><button aria-label="다음 주장" disabled={idx===claims.length-1} onClick={()=>choose(claims[idx+1].claimId)}><ChevronRight size={16}/></button></span>
      </div>
      <div className="ev-claim-block"><span className="ev-label">AI 답변의 주장</span><h4 className="ev-claim">{claim.claimContent}</h4></div>
-     <div className={'ev-verdict v-'+claim.tone}><span className="ev-verdict-head">{TONE_ICON[claim.tone]}<b>{claim.label}</b></span></div>
+     <div className={'ev-verdict v-'+claim.tone}><span className="ev-verdict-head">{TONE_ICON[claim.tone]}<b>{claim.label}</b></span>{claim.reason&&<p>{claim.reason}</p>}</div>
      {evidence?<>
       {claim.evidences.length>1&&<div className="segmented" role="radiogroup" aria-label="근거 선택">{claim.evidences.map((e,i)=><button key={e.evidenceId} role="radio" aria-checked={e===evidence} className={e===evidence?'active':''} onClick={()=>setPick(i)}>근거 {i+1}</button>)}</div>}
       <div>

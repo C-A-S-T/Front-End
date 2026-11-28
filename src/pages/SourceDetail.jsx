@@ -5,9 +5,8 @@ import AppShell,{SectionTitle,StateBadge} from '../components/AppShell';
 import ScrapCard from '../components/ScrapCard';
 import LoadState from '../components/LoadState';
 import { useLingering } from '../utils/presence';
-import { loadNote, saveNote } from '../utils/archive';
 import { useApi, notifyArchiveChange } from '../api/useApi';
-import { RELATION_LABEL, RELIABILITY, SAVE_METHOD_LABEL, SOURCE_TYPE_LABEL, addScrap, citeDocument, formatDate, getDocument, getOverview, openUrl, removeScrap, verification } from '../api/sources';
+import { RELATION_LABEL, RELIABILITY, SAVE_METHOD_LABEL, SOURCE_TYPE_LABEL, addScrap, citeDocument, formatDate, getDocument, getOverview, openUrl, removeScrap, updateMemo, verification } from '../api/sources';
 
 // 보관함 출처 상세 (GET /sources/documents/{savedSourceId})
 // 맨 위에서 세 가지를 바로 답합니다: 1) 믿을 만한가요  2) 어디에 썼나요  3) 내가 남긴 것
@@ -45,7 +44,6 @@ export default function SourceDetail(){
  const [trust,trustTone]=RELIABILITY[d.reliabilityLevel]||['미평가','muted'];
  const folder=overview.data?.folders?.find(f=>f.folderId===d.folderId)?.folderName||'미분류';
  const evidences=d.verificationEvidences||[];const researches=d.relatedResearches||[];const scraps=d.scrappedSentences||[];
- const note=loadNote(noteKey);
  // 판정별 개수
  const verdicts=Object.entries(evidences.reduce((acc,e)=>{const [label,tone]=verification(e.verificationStatus);acc[label]=acc[label]||{tone,n:0};acc[label].n++;return acc},{}));
  const effective=[d.effectiveFrom&&formatDate(d.effectiveFrom),d.effectiveTo&&formatDate(d.effectiveTo)];
@@ -88,7 +86,7 @@ export default function SourceDetail(){
    </div>
    <div className="glance-tile">
     <span className="glance-q">내가 남긴 것</span>
-    <strong>스크랩 {d.scrappedSentenceTotalCount??scraps.length}개 · 메모 {note?'있음':'없음'}</strong>
+    <strong>스크랩 {d.scrappedSentenceTotalCount??scraps.length}개 · 메모 {d.memo?'있음':'없음'}</strong>
     <p>{formatDate(d.savedAt)}에 {SAVE_METHOD_LABEL[d.saveMethod]||'저장'}됐어요. ‘{folder}’ 폴더에 있어요.</p>
    </div>
   </section>
@@ -122,7 +120,7 @@ export default function SourceDetail(){
       <dt>저장 방식</dt><dd>{SAVE_METHOD_LABEL[d.saveMethod]||'–'}</dd>
      </dl>
     </section>
-    <section className="paper-card memo-card"><SectionTitle>내 메모</SectionTitle><Memo key={noteKey} id={noteKey}/></section>
+    <section className="paper-card memo-card"><SectionTitle>내 메모</SectionTitle><Memo key={noteKey} id={d.savedSourceId??id} initial={d.memo||''} onSaved={doc.reload}/></section>
     <section className="paper-card"><SectionTitle suffix={researches.length?`${d.relatedResearchTotalCount}건`:null}>이 문서를 쓴 리서치</SectionTitle>
      {researches.length
       ?<ul className="related-list">{researches.map(r=><li key={r.taskId}><button onClick={()=>nav('/research?taskId='+r.taskId)}><span className="related-research"><strong>{r.researchTitle||r.question}</strong>{r.summaryContent&&<small>{r.summaryContent}</small>}<small>{r.completedAt?formatDate(r.completedAt)+' 완료':'진행 중'}</small></span><ArrowRight size={15}/></button></li>)}</ul>
@@ -134,13 +132,15 @@ export default function SourceDetail(){
  </main></AppShell>;
 }
 
-// 내 메모: 입력을 멈추면 자동 저장. 서버에 메모 API가 없어서 이 브라우저에만 저장됩니다.
-function Memo({id}){
- const [text,setText]=useState(()=>loadNote(id));const [state,setState]=useState(text?'saved':'idle');const timer=useRef();
+// 내 메모: 입력을 멈추면 서버에 자동 저장 (PATCH /api/v1/sources/documents/{id}/memo, 최대 1000자)
+const MEMO_MAX=1000;
+function Memo({id,initial,onSaved}){
+ const [text,setText]=useState(initial);const [state,setState]=useState(initial?'saved':'idle');const timer=useRef();const seq=useRef(0);
  useEffect(()=>()=>clearTimeout(timer.current),[]);
- function change(v){setText(v);setState('typing');clearTimeout(timer.current);timer.current=setTimeout(()=>{saveNote(id,v);setState('saved')},600)}
+ function save(v){const n=++seq.current;setState('saving');updateMemo(id,v).then(()=>{if(n===seq.current){setState('saved');onSaved?.()}},()=>{if(n===seq.current)setState('error')})}
+ function change(v){v=v.slice(0,MEMO_MAX);setText(v);setState('typing');clearTimeout(timer.current);timer.current=setTimeout(()=>save(v),600)}
  return <div className="memo-box">
   <textarea value={text} onChange={e=>change(e.target.value)} rows={4} placeholder={'왜 저장했는지, 어디에 쓸지 적어 두세요.\n예) 보고서 2장 지원 대상 근거로 사용'} aria-label="내 메모"/>
-  <span className="memo-state">{state==='typing'?'입력 중…':state==='saved'&&text?'✓ 이 브라우저에 저장됨':'입력하면 이 브라우저에 자동 저장돼요'}</span>
+  <span className="memo-state">{state==='typing'?'입력 중…':state==='saving'?'저장 중…':state==='error'?<>저장하지 못했어요. <button className="inline-link" onClick={()=>save(text)}>다시 저장</button></>:state==='saved'&&text?`✓ 저장됨 · ${text.length}/${MEMO_MAX}자`:'입력하면 자동 저장돼요'}</span>
  </div>;
 }

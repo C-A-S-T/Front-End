@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useApi } from '../api/useApi';
 import { CATEGORY_COLOR, SOURCE_TYPES, getOverview } from '../api/sources';
-import { clearRecents, getRecents, removeRecent } from '../utils/recent';
+import { useRecents } from '../utils/recent';
 import { usePresence } from '../utils/presence';
 import { getTheme, setTheme } from '../utils/theme';
 import { getSession, logout } from '../api/auth';
@@ -20,10 +20,10 @@ export default function AppShell({ children, page='research', crumb, filters, ba
   const filter=detail=>{if(window.location.pathname!=='/archive')nav('/archive');setTimeout(()=>window.dispatchEvent(new CustomEvent('cast:archive-filter',{detail})),50)};
   const newResearch=()=>{sessionStorage.removeItem('cast-question');sessionStorage.setItem('cast-new-research','true');window.dispatchEvent(new Event('cast:new-research'));nav('/research')};
   // 사이드바 리서치 기록 = 내가 실제로 시작한 리서치 (utils/recent.js)
-  const [recents,setRecents]=useState(getRecents);const currentTask=new URLSearchParams(window.location.search).get('taskId');
+  const {list:recents,hide:hideRecent,hideAll:hideAllRecents}=useRecents();const currentTask=new URLSearchParams(window.location.search).get('taskId');
   // 기록 삭제: 지금 보고 있는 리서치를 지우면 새 리서치 화면으로 이동
-  const deleteRecent=r=>{setRecents(removeRecent(r.taskId));if(r.taskId===currentTask)newResearch()};
-  const deleteAll=()=>{if(!window.confirm('리서치 기록을 모두 지울까요?\n목록에서만 지워지고, 이미 만든 리서치 결과는 서버에 남아요.'))return;setRecents(clearRecents());if(currentTask)newResearch()};
+  const deleteRecent=r=>{hideRecent(r.taskId);if(r.taskId===currentTask)newResearch()};
+  const deleteAll=()=>{if(!window.confirm('리서치 기록을 모두 지울까요?\n목록에서만 지워지고, 이미 만든 리서치 결과는 서버에 남아요.'))return;hideAllRecents();if(currentTask)newResearch()};
   const leave=()=>{logout();nav('/login',{replace:true})};
   // 프로필에 로그인한 이메일 표시 (아바타는 이메일 앞 두 글자)
   const email=getSession()?.email||'';const initials=(email.slice(0,2)||'CT').toUpperCase();
@@ -48,7 +48,7 @@ export default function AppShell({ children, page='research', crumb, filters, ba
         <NavLink to="/archive" className="nav-item"><Folder size={15}/> 출처 보관함 <span className="pill-count">{o?.totalSavedDocumentCount??'–'}</span></NavLink>
         <div className="sidebar-label side-section recent-label">리서치 기록{recents.length>0&&<button className="recent-clear" onClick={deleteAll}>전체 삭제</button>}</div>
         {recents.length?recents.map(r=><div key={r.taskId} className="recent-item">
-          <button className={'nav-item'+(r.taskId===currentTask?' selected':'')} onClick={()=>nav('/research?taskId='+r.taskId)}><FileText size={15}/> <span style={{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',minWidth:0}} title={r.question}>{r.question}</span></button>
+          <button className={'nav-item'+(r.taskId===currentTask?' selected':'')} onClick={()=>nav('/research?taskId='+r.taskId)}><FileText size={15}/> <span style={{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',minWidth:0}} title={r.question}>{r.title||r.question}</span></button>
           <button className="recent-del" onClick={()=>deleteRecent(r)} aria-label={`'${r.question}' 기록 삭제`} title="기록에서 삭제"><X size={13}/></button>
         </div>)
         :<p className="sidebar-empty">아직 리서치 기록이 없어요.</p>}

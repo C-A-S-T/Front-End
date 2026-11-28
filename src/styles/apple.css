@@ -827,3 +827,11 @@ html.theme-switching,html.theme-switching *{transition:background-color .3s var(
   .auth-signup-area{margin-top:16px}
   .auth-signup-area p{margin:14px 0 10px;font-size:12px}
 }
+
+/* 결과 화면: AI 답변을 줄 단위로 (소제목 · 글머리 목록) */
+.answer-text .ans-line{margin:0;line-height:1.9}
+.answer-text .ans-h{margin-top:18px;font-weight:700;color:var(--a-ink)}
+.answer-text .ans-h:first-child{margin-top:0}
+.answer-text .ans-li{position:relative;padding-left:18px}
+.answer-text .ans-li::before{content:'';position:absolute;left:5px;top:.9em;width:5px;height:5px;border-radius:50%;background:var(--a-faint)}
+.answer-text .ans-line+.ans-line:not(.ans-li):not(.ans-h){margin-top:8px}

@@ -5,7 +5,7 @@ import { useApi } from '../api/useApi';
 import { formatDate, getOverview } from '../api/sources';
 import AppShell,{StateBadge} from '../components/AppShell';
 import { getQuestion } from '../utils/storage';
-import { getRecents } from '../utils/recent';
+import { useRecents } from '../utils/recent';
 // 검증 결과 표시 예시 (범례)
 const VERDICTS=[['success','근거 확인'],['danger','근거와 충돌'],['warning','부분 확인'],['muted','근거 부족']];
 const SUGGESTIONS=[
@@ -22,7 +22,7 @@ const HOW=[
 export default function Main(){
  const nav=useNavigate();
  const overview=useApi(getOverview,[]);
- const recent=getRecents()[0];
+ const recent=useRecents().list[0];
  const [question,setQuestion]=useState(()=>sessionStorage.getItem('cast-new-research')==='true'?'':(getQuestion()||''));
  // 사이드바 '새 리서치'를 누르면 입력창을 비움
  useEffect(()=>{const onNew=()=>{if(sessionStorage.getItem('cast-new-research')==='true'){setQuestion('');sessionStorage.removeItem('cast-new-research')}};window.addEventListener('focus',onNew);window.addEventListener('cast:new-research',onNew);return()=>{window.removeEventListener('focus',onNew);window.removeEventListener('cast:new-research',onNew)}},[]);
@@ -59,7 +59,7 @@ export default function Main(){
    <div className="continue-grid">
     {recent&&<button className="continue-card" onClick={()=>nav('/research?taskId='+recent.taskId)}>
      <span className="cc-icon docs"><Clock size={18}/></span>
-     <span className="cc-body"><small>최근 리서치</small><b>{recent.question}</b><em>{formatDate(recent.startedAt)} 시작</em></span><ChevronRight size={16}/>
+     <span className="cc-body"><small>최근 리서치</small><b>{recent.title||recent.question}</b><em>{formatDate(recent.startedAt)} 시작</em></span><ChevronRight size={16}/>
     </button>}
     <button className="continue-card" onClick={()=>nav('/archive')}>
      <span className="cc-icon archive"><Folder size={18}/></span>

@@ -64,3 +64,6 @@ export function citeDocument(doc, quote) {
   const tail = [doc.sourceName, doc.publishedAt && formatDate(doc.publishedAt) + ' 발행'].filter(Boolean).join(', ');
   return `${quote ? `“${quote}” — ` : ''}${doc.documentTitle}${tail ? ', ' + tail : ''}${doc.sourceUrl ? ' ' + doc.sourceUrl : ''}`;
 }
+
+// 문서 메모 저장: PATCH { memo } (최대 1000자, 빈 문자열이면 삭제) → { savedSourceId, memo }
+export const updateMemo = (savedSourceId, memo) => request(`/api/v1/sources/documents/${savedSourceId}/memo`, { method: 'PATCH', body: { memo: memo.trim() ? memo : null } });
