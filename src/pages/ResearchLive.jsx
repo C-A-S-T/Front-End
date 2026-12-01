@@ -43,17 +43,20 @@ export function splitAnswer(answer,claims){
  for(const c of claims||[]){
   if(spans.some(x=>x.id===c.claimId))continue;
   const want=bigrams(c.claimContent);if(!want.size)continue;
-  const nums=String(c.claimContent).match(/\d+/g)||[];
+  // 연도(2026 등)는 주장 앞머리에 습관처럼 붙어 본문 줄에는 없는 경우가 많아 숫자 비교에서 뺌
+  const nums=(String(c.claimContent).match(/\d+/g)||[]).filter(n=>!/^(19|20)\d\d$/.test(n));
   let best=null,score=0;
   for(const g of segs){
    if(spans.some(x=>g.s<x.e&&g.e>x.s))continue;
    const seg=text.slice(g.s,g.e);
-   const have=bigrams(seg);if(have.size<5)continue; // 너무 짧은 구절은 우연히 겹치기 쉬움
+   const have=bigrams(seg);if(have.size<4)continue; // 너무 짧은 구절은 우연히 겹치기 쉬움
    // 숫자(금액·나이·날짜)가 핵심이라, 주장의 숫자가 그 문장에 하나라도 없으면 같은 내용으로 보지 않음
    const segNums=new Set(seg.match(/\d+/g)||[]);if(nums.some(n=>!segNums.has(n)))continue;
    let hit=0;for(const b of want)if(have.has(b))hit++;
-   // 주장 쪽 겹침(재현율)과 문장 쪽 겹침(정밀도)을 함께 봄
-   const sc=2*hit/(want.size+have.size);
+   // 답변 줄이 주장에 얼마나 담겼는지(정밀도)를 더 크게, 주장이 줄에 얼마나 담겼는지(재현율)를 함께 봄
+   // (도입 문장처럼 주장과 단어만 많이 겹치는 긴 문장보다, 주장 내용 그 자체인 짧은 줄을 고르기 위함)
+   const P=hit/have.size,R=hit/want.size;if(R<0.3||P<0.4)continue;
+   const sc=0.6*P+0.4*R;
    if(sc>score){score=sc;best=g}
   }
   if(best&&score>=0.35)spans.push({s:best.s,e:best.e,id:c.claimId});
@@ -66,21 +69,28 @@ export function splitAnswer(answer,claims){
 }
 // 공백·문장부호를 뺀 글자 2개씩 묶음 (한국어 문장 유사도용)
 function bigrams(s){const t=String(s||'').replace(/[\s.,·:;()\[\]"'“”‘’~!?-]+/g,'');const set=new Set();for(let i=0;i<t.length-1;i++)set.add(t.slice(i,i+2));return set}
+// 소제목 줄: '1. 지원 대상', '■ 신청대상', '## 지원금액'
+const HEADING=/^\s*(?:\d+[.)]|[■□▶●◆#]+)\s*\S/;
 // 답변을 줄 단위로, 긴 줄은 문장 단위로 나눈 구간 {s,e}. 줄 앞의 '- ', '1. ' 같은 표시는 빼고 잡습니다.
 function segments(text){
  const out=[];let at=0;
  for(const line of text.split('\n')){
   const lead=line.match(/^\s*(?:[-*•]|\d+[.)])?\s*/)[0].length;
   const body=line.slice(lead);
-  // '3. 신청 기간' 같은 소제목 줄은 주장이 아니므로 후보에서 뺌
-  if(/^\s*\d+[.)]\s/.test(line)&&body.trim().length<=20){at+=line.length+1;continue}
-  const re=/[^.!?。]+(?:[.!?。]+|$)/g;let m;
+  // '3. 신청 기간', '■ 지원금액' 같은 소제목 줄은 주장이 아니므로 후보에서 뺌
+  if(HEADING.test(line)&&body.trim().length<=20){at+=line.length+1;continue}
+  // 문장 단위: '4.5%'처럼 숫자 사이 마침표에서는 나누지 않음
+  const re=/(?:[^.!?。]|\.(?=\d))+(?:[.!?。]+|$)/g;let m;
   while((m=re.exec(body))){const raw=m[0];const trimmed=raw.trim();if(trimmed.length<4){if(!raw)re.lastIndex++;continue}
    const s=at+lead+m.index+raw.indexOf(trimmed);out.push({s,e:s+trimmed.length});
-   // 쉼표로 이어진 긴 문장은 구절 하나만 주장일 수 있어 구절도 후보로 둠 (괄호 안의 쉼표에서는 나누지 않음)
+   // 긴 문장은 구절 하나만 주장일 수 있어 구절도 후보로 둠:
+   // 바깥 쉼표에서 나누고, '청년 (군 복무…)'처럼 괄호 덧붙임도 따로 떼어 봄 (괄호 안의 쉼표에서는 나누지 않음)
    const subs=[];let depth=0,from=0;
    const push=(a,b)=>{const t=trimmed.slice(a,b);const t2=t.trim();if(t2.length>=4){const o=s+a+t.indexOf(t2);subs.push({s:o,e:o+t2.length})}};
-   for(let i=0;i<trimmed.length;i++){const ch=trimmed[i];if('(（['.includes(ch))depth++;else if(')）]'.includes(ch))depth=Math.max(0,depth-1);else if((ch===','||ch==='，')&&!depth){push(from,i);from=i+1}}
+   for(let i=0;i<trimmed.length;i++){const ch=trimmed[i];
+    if('(（['.includes(ch)){if(!depth&&i>0){push(from,i);from=i}depth++}
+    else if(')）]'.includes(ch)){depth=Math.max(0,depth-1);if(!depth){push(from,i+1);from=i+1}}
+    else if((ch===','||ch==='，')&&!depth){push(from,i);from=i+1}}
    push(from,trimmed.length);
    if(subs.length>1)out.push(...subs)}
   at+=line.length+1;
@@ -234,7 +244,7 @@ function Result({data}){
       if(!line.length)return null;
       // 줄 머리 표시: '1. 제목' → 소제목, '- 항목' → 글머리 목록
       const first=typeof line[0]==='string'?line[0]:'';
-      const bullet=first.match(/^\s*[-*•]\s+/),heading=!bullet&&first.match(/^\s*\d+[.)]\s+/)&&line.length===1;
+      const bullet=first.match(/^\s*[-*•]\s+/),heading=!bullet&&HEADING.test(first)&&line.length===1;
       const items=line.map((part,i)=>{
        if(typeof part==='string')return i===0&&bullet?part.slice(bullet[0].length):part;
        const [cid,text]=part;const c=claims.find(x=>x.claimId===cid);const no=claims.indexOf(c)+1;
